@@ -1,5 +1,5 @@
 // ABOUTME: Bandcamp-specific collaborative browsing features (proof of concept).
-// ABOUTME: Shared cursors, a Bandcamp-wide lobby of who is on which page, and the presence pill.
+// ABOUTME: Shared cursors, a Bandcamp-wide lobby of who is on which page, the presence pill, and page chat.
 
 import { isBandcampHostname, type CustomSiteDeps } from "./index";
 
@@ -78,16 +78,30 @@ export async function initBandcamp(deps: CustomSiteDeps): Promise<() => void> {
     });
   }
 
-  // Ambient presence count + jump-to-someone. No chat on Bandcamp yet.
+  // Live chat for this page. Each person chats under the name of a release
+  // someone recently bought on Bandcamp, linked to that release.
+  const { initSiteChat } = await import("../features/siteChat");
+  const { bandcampHandleSource } = await import("../features/chat-handle");
+  const chat = await initSiteChat({
+    presence: deps.presence,
+    cursorClient: deps.cursorClient,
+    title: bandcampPageLabel(),
+    currentArticleName: null,
+    handles: bandcampHandleSource,
+  });
+
+  // Ambient presence count + jump-to-someone + chat toggle
   const { PresenceCountPill } = await import("../features/PresenceCountPill");
   const presencePill = new PresenceCountPill(
     deps.presence,
     lobbyPresence,
-    undefined,
+    chat.toggle,
     isBandcampPageUrl,
   );
   presencePill.init();
   cleanups.push(() => presencePill.destroy());
+  chat.attachPill(presencePill);
+  cleanups.push(chat.destroy);
 
   return () => {
     for (const cleanup of cleanups) cleanup();

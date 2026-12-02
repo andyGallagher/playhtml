@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import browser from "webextension-polyfill";
 import type { PresenceAPI, PresenceView } from "@playhtml/common";
 import { ChatManager } from "../features/ChatManager";
+import { bandcampHandleSource } from "../features/chat-handle";
 
 let emitHandleChange: (handle: string) => void = () => {};
 
@@ -355,5 +356,76 @@ describe("ChatManager", () => {
     await mgr.reroll();
     expect(mgr.getState().handle).toBe("Rerolled Name");
     mgr.destroy();
+  });
+
+  describe("with Bandcamp release names", () => {
+    function setupBandcampMessages(): void {
+      vi.mocked(browser.runtime.sendMessage).mockImplementation((message: any) => {
+        if (message.type === "REROLL_BANDCAMP_HANDLE") {
+          return Promise.resolve({
+            handle: "Second Record",
+            url: "https://other.bandcamp.com/album/second-record",
+          });
+        }
+        if (message.type === "GET_OR_CREATE_BANDCAMP_HANDLE") {
+          return Promise.resolve({
+            handle: "First Record",
+            url: "https://someartist.bandcamp.com/album/first-record",
+          });
+        }
+        return Promise.reject(new Error(`unexpected message ${message.type}`));
+      });
+    }
+
+    it("chats under a release name and sends its link", async () => {
+      setupBandcampMessages();
+      const fake = makeFakePresence();
+      const mgr = new ChatManager(fake.api, "Album | Artist", null, bandcampHandleSource);
+      await mgr.init();
+
+      expect(mgr.getState().nameKind).toBe("bandcamp");
+      expect(mgr.getState().handle).toBe("First Record");
+      expect(mgr.getState().handleUrl).toBe(
+        "https://someartist.bandcamp.com/album/first-record",
+      );
+
+      mgr.send("hello");
+      expect(fake.getLastSent()).toMatchObject({
+        name: "First Record",
+        url: "https://someartist.bandcamp.com/album/first-record",
+      });
+
+      await mgr.reroll();
+      expect(mgr.getState().handle).toBe("Second Record");
+      expect(mgr.getState().handleUrl).toBe(
+        "https://other.bandcamp.com/album/second-record",
+      );
+      mgr.destroy();
+    });
+
+    it("drops name links from peers that are not Bandcamp https URLs", async () => {
+      setupBandcampMessages();
+      const fake = makeFakePresence();
+      const mgr = new ChatManager(fake.api, "Album | Artist", null, bandcampHandleSource);
+      await mgr.init();
+
+      const hostile = ["javascript:alert(1)", "https://evil.example/album/x", "http://a.bandcamp.com/album/x"];
+      hostile.forEach((url, index) => {
+        fake.emit(
+          new Map([
+            ["peer-a", peerView("peer-a", "#4a9a8a", { id: `bad-${index}`, text: "hi", ts: index, name: "Record", url } as any)],
+          ]),
+        );
+      });
+      fake.emit(
+        new Map([
+          ["peer-a", peerView("peer-a", "#4a9a8a", { id: "good", text: "hi", ts: 9, name: "Record", url: "//a.bandcamp.com/track/x" } as any)],
+        ]),
+      );
+
+      const urls = mgr.getState().messages.map((m) => m.url);
+      expect(urls).toEqual([null, null, null, "https://a.bandcamp.com/track/x"]);
+      mgr.destroy();
+    });
   });
 });
