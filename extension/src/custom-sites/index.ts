@@ -37,12 +37,25 @@ function isWikipediaHostname(hostname: string): boolean {
   return hostname === "wikipedia.org" || hostname.endsWith(".wikipedia.org");
 }
 
+// Kept here rather than in ./bandcamp so the matcher runs on every page
+// without loading the lazily imported site module.
+export function isBandcampHostname(hostname: string): boolean {
+  return hostname === "bandcamp.com" || hostname.endsWith(".bandcamp.com");
+}
+
 const CUSTOM_SITE_POLICIES: CustomSitePolicy[] = [
   {
     matches: isWikipediaHostname,
     init: async (deps) => {
       const { initWikipedia } = await import("./wikipedia");
       return initWikipedia(deps);
+    },
+  },
+  {
+    matches: isBandcampHostname,
+    init: async (deps) => {
+      const { initBandcamp } = await import("./bandcamp");
+      return initBandcamp(deps);
     },
   },
 ];
