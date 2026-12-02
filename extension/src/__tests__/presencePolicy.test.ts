@@ -9,6 +9,7 @@ import {
   resolveCustomSiteSettingsForHostname,
   shouldEnableCursorsForHostname,
 } from "../custom-sites";
+import { initBandcamp } from "../custom-sites/bandcamp";
 import { initWikipedia } from "../custom-sites/wikipedia";
 import {
   shouldInitializeCopresence,
@@ -17,6 +18,10 @@ import {
 
 vi.mock("../custom-sites/wikipedia", () => ({
   initWikipedia: vi.fn(() => null),
+}));
+
+vi.mock("../custom-sites/bandcamp", () => ({
+  initBandcamp: vi.fn(() => null),
 }));
 
 const customSiteDeps = {
@@ -111,6 +116,15 @@ describe("shouldEnableCursors", () => {
     expect(shouldEnableCursorsForHostname("wikipedia.org")).toBe(true);
   });
 
+  it("enables cursors for Bandcamp and its artist subdomains", () => {
+    expect(shouldEnableCursorsForHostname("bandcamp.com")).toBe(true);
+    expect(shouldEnableCursorsForHostname("someartist.bandcamp.com")).toBe(true);
+    expect(shouldEnableCursorsForHostname("fakebandcamp.com")).toBe(false);
+    expect(shouldEnableCursorsForHostname("bandcamp.com.example.com")).toBe(
+      false,
+    );
+  });
+
   it("does not enable cursors for Wikipedia lookalike domains", () => {
     expect(shouldEnableCursorsForHostname("fakewikipedia.org")).toBe(false);
     expect(shouldEnableCursorsForHostname("wikipedia.org.example.com")).toBe(
@@ -197,6 +211,15 @@ describe("initCustomSite", () => {
     await initCustomSite(customSiteDeps);
 
     expect(initWikipedia).toHaveBeenCalledWith(customSiteDeps);
+  });
+
+  it("initializes the Bandcamp site module on artist subdomains", async () => {
+    vi.stubGlobal("location", { hostname: "someartist.bandcamp.com" });
+
+    await initCustomSite(customSiteDeps);
+
+    expect(initBandcamp).toHaveBeenCalledWith(customSiteDeps);
+    expect(initWikipedia).not.toHaveBeenCalled();
   });
 
   it("does not initialize site modules for Wikipedia lookalike domains", async () => {

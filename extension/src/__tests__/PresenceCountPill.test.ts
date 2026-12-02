@@ -299,4 +299,56 @@ describe("PresenceCountPill", () => {
 
     pill.destroy();
   });
+
+  it("offers a jump to a Bandcamp page when given the Bandcamp rule", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-30T12:00:00Z"));
+    setLocation("https://someartist.bandcamp.com/album/current");
+    const { isBandcampPageUrl } = await import("../custom-sites/bandcamp");
+
+    const me = ["me", { isMe: true, playerIdentity: identity("me") }] as const;
+    const pagePresence = presenceApi("me", new Map([me]));
+    const lobbyPresence = presenceApi(
+      "me",
+      new Map<string, any>([
+        me,
+        [
+          "peer",
+          {
+            isMe: false,
+            playerIdentity: identity("peer"),
+            online: true,
+            page: {
+              url: "https://someartist.bandcamp.com/track/elsewhere",
+              title: "Elsewhere | Some Artist",
+              visible: true,
+              lastSeenAt: Date.now(),
+            },
+          },
+        ],
+      ]),
+    );
+
+    // Without the Bandcamp rule the default (Wikipedia) rule rejects the page.
+    const wikiRulePill = new PresenceCountPill(pagePresence, lobbyPresence);
+    wikiRulePill.init();
+    expect(document.body.textContent).toContain("1 elsewhere");
+    expect(document.querySelector('button[title="jump to someone"]')).toBeNull();
+    wikiRulePill.destroy();
+
+    const pill = new PresenceCountPill(
+      pagePresence,
+      lobbyPresence,
+      undefined,
+      isBandcampPageUrl,
+    );
+    pill.init();
+    expect(document.body.textContent).toContain("1 here");
+    expect(document.body.textContent).toContain("1 elsewhere");
+    expect(document.body.textContent).not.toContain("chat");
+    expect(
+      document.querySelector('button[title="jump to someone"]'),
+    ).not.toBeNull();
+    pill.destroy();
+  });
 });

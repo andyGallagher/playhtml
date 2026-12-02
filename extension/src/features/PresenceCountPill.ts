@@ -31,6 +31,9 @@ export class PresenceCountPill {
     private presence: PresenceAPI,
     private lobbyPresence: PresenceAPI,
     private chatToggle?: () => void,
+    // Which lobby page URLs are worth jumping to. Each supported site passes
+    // its own rule; Wikipedia's is the default.
+    private isJumpablePage: (url: string) => boolean = isWikipediaPortalArticleUrl,
   ) {}
 
   init(): void {
@@ -114,7 +117,7 @@ export class PresenceCountPill {
   ): page is NonNullable<WikiPresenceView["page"]> {
     if (!page?.url) return false;
     if (page.visible !== true) return false;
-    if (!isWikipediaPortalArticleUrl(page.url)) return false;
+    if (!this.isJumpablePage(page.url)) return false;
     if (typeof page.lastSeenAt !== "number") return false;
     return Date.now() - page.lastSeenAt <= LOBBY_PAGE_TTL_MS;
   }
