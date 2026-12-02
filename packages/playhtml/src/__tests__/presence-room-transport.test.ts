@@ -44,6 +44,26 @@ describe("createPresenceRoom over the transport", () => {
     }
   });
 
+  it("names the room under an explicit host when one is given", () => {
+    const pageHostRoom = playhtml.createPresenceRoom("lobby");
+    const sharedRoom = playhtml.createPresenceRoom("lobby", {
+      host: "shared.example",
+    });
+    try {
+      const openRooms = getPresenceSockets()
+        .filter((socket) => !socket.closed)
+        .map((socket) => socket.options.room);
+      expect(openRooms).toContain(encodeURIComponent("shared.example-lobby"));
+      // The default lobby still sits under the page's own host.
+      expect(
+        openRooms.filter((r) => r.endsWith(encodeURIComponent("-lobby"))),
+      ).toHaveLength(2);
+    } finally {
+      pageHostRoom.destroy();
+      sharedRoom.destroy();
+    }
+  });
+
   it("publishes room presence on the lobby socket, not the page socket", () => {
     const room = playhtml.createPresenceRoom("lobby");
     try {
