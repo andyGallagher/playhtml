@@ -1,5 +1,5 @@
 // ABOUTME: Bandcamp-specific collaborative browsing features (proof of concept).
-// ABOUTME: Shared cursors, a Bandcamp-wide lobby of who is on which page, the presence pill, and page chat.
+// ABOUTME: Shared cursors, a Bandcamp-wide lobby of who is on which page, the presence pill, page chat, and radio.
 
 import { isBandcampHostname, type CustomSiteDeps } from "./index";
 
@@ -68,6 +68,14 @@ export async function initBandcamp(deps: CustomSiteDeps): Promise<() => void> {
     window.addEventListener("pagehide", clearLobbyPresence);
     document.addEventListener("visibilitychange", publishLobbyPage);
     lobbyPresence = lobby.presence;
+
+    // Radio rides on the Bandcamp-wide lobby, so there is one station for
+    // everyone no matter whose pages they are on.
+    const { BandcampRadio } = await import("../features/BandcampRadio");
+    const radio = new BandcampRadio(lobby.presence);
+    await radio.init();
+    cleanups.push(() => radio.destroy());
+
     cleanups.push(() => {
       window.clearInterval(lobbyHeartbeat);
       window.removeEventListener("focus", publishLobbyPage);
