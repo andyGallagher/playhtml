@@ -8,6 +8,10 @@ import { WikiArticleLink } from "./WikiArticleLink";
 interface ChatPanelProps {
   messages: ChatMessageView[];
   handle: string;
+  handleUrl?: string | null;
+  // "wikipedia" names link to (and preview) the article of that title;
+  // "bandcamp" names link to the release when a URL came with them.
+  nameKind?: "wikipedia" | "bandcamp";
   myColor: string;
   articleTitle: string;
   currentArticleName: string | null;
@@ -23,9 +27,33 @@ interface ChatPanelProps {
 const MAX_MESSAGE_LENGTH = 400;
 const SOFT_COUNTER_AT = 380;
 
+function ChatName({
+  name,
+  url,
+  nameKind,
+  className,
+}: {
+  name: string;
+  url?: string | null;
+  nameKind: "wikipedia" | "bandcamp";
+  className: string;
+}) {
+  if (nameKind === "wikipedia") {
+    return <WikiArticleLink className={className} title={name} />;
+  }
+  if (!url) return <strong className={className}>{name}</strong>;
+  return (
+    <a className={className} href={url} target="_blank" rel="noopener noreferrer">
+      {name}
+    </a>
+  );
+}
+
 export function ChatPanel({
   messages,
   handle,
+  handleUrl = null,
+  nameKind = "wikipedia",
   myColor,
   articleTitle,
   currentArticleName,
@@ -107,7 +135,12 @@ export function ChatPanel({
           {handle === "Anonymous" ? (
             <strong>{handle}</strong>
           ) : (
-            <WikiArticleLink className="chat-handle-link" title={handle} />
+            <ChatName
+              className="chat-handle-link"
+              name={handle}
+              url={handleUrl}
+              nameKind={nameKind}
+            />
           )}
         </span>
         <span className="chat-name-actions">
@@ -152,7 +185,12 @@ export function ChatPanel({
         {messages.map((m) => (
           <div className="chat-msg" key={m.id}>
             <span className="chat-msg-dot" style={{ background: m.color }} />
-            <WikiArticleLink className="chat-msg-who" title={m.name} />{" "}
+            <ChatName
+              className="chat-msg-who"
+              name={m.name}
+              url={m.url}
+              nameKind={nameKind}
+            />{" "}
             <span className="chat-msg-body">{m.text}</span>
           </div>
         ))}

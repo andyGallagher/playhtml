@@ -3,6 +3,7 @@
 
 import type { PageDataChannel, PresenceAPI, PresenceRoom } from "@playhtml/common";
 import type { InitOptions } from "../../../packages/playhtml/src/index";
+import { isBandcampHostname } from "../utils/bandcampUrl";
 
 export interface CustomSiteDeps {
   createPageData: <T>(name: string, defaultValue: T) => PageDataChannel<T>;
@@ -37,11 +38,9 @@ function isWikipediaHostname(hostname: string): boolean {
   return hostname === "wikipedia.org" || hostname.endsWith(".wikipedia.org");
 }
 
-// Kept here rather than in ./bandcamp so the matcher runs on every page
-// without loading the lazily imported site module.
-export function isBandcampHostname(hostname: string): boolean {
-  return hostname === "bandcamp.com" || hostname.endsWith(".bandcamp.com");
-}
+// Imported from a small utility rather than ./bandcamp so the matcher runs on
+// every page without loading the lazily imported site module.
+export { isBandcampHostname };
 
 const CUSTOM_SITE_POLICIES: CustomSitePolicy[] = [
   {

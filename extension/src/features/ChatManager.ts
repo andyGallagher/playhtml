@@ -1,9 +1,10 @@
-// ABOUTME: Orchestrator for Wikipedia article chat — state store, presence wiring, send/throttle.
-// ABOUTME: React panel and echo renderer are mounted separately in wikipedia.ts using this manager.
+// ABOUTME: Orchestrator for live page chat — state store, presence wiring, send/throttle.
+// ABOUTME: React panel and echo renderer are mounted separately in siteChat.ts using this manager.
 
 import type { PresenceAPI, PresenceView } from "@playhtml/common";
 import { containsProfanity } from "@movement/profanity";
-import { getOrCreateHandle, onHandleChange, rerollHandle, setHandle } from "./chat-handle";
+import { wikipediaHandleSource, type ChatHandleSource } from "./chat-handle";
+import { normalizeBandcampUrl } from "../utils/bandcampUrl";
 
 const CHAT_CHANNEL = "chat";
 const MAX_MESSAGE_LENGTH = 400;
@@ -15,6 +16,8 @@ export type ChatMessageBroadcast = {
   text: string;
   ts: number;
   name: string;
+  // Link for the sender's name, on sites whose names have one (Bandcamp).
+  url?: string | null;
 };
 
 export type ChatMessageView = ChatMessageBroadcast & {
@@ -26,6 +29,10 @@ export type ChatMessageView = ChatMessageBroadcast & {
 export type ChatManagerState = {
   messages: ChatMessageView[];
   handle: string;
+  // Link for our own name, when it has one.
+  handleUrl: string | null;
+  // How names are shown: Wikipedia article links, or Bandcamp release links.
+  nameKind: ChatHandleSource["kind"];
   articleTitle: string;
   // The current page's article title when it's a real article (so the user can
   // adopt it as their handle via "be this page"); null on non-article pages.
@@ -71,12 +78,15 @@ export class ChatManager {
     private presence: PresenceAPI,
     articleTitle: string,
     currentArticleName: string | null = null,
+    private handles: ChatHandleSource = wikipediaHandleSource,
   ) {
     const myIdentity = presence.getMyIdentity();
     const myColor = myIdentity.playerStyle?.colorPalette?.[0] ?? "#8a8279";
     this.state = {
       messages: [],
       handle: "Anonymous",
+      handleUrl: null,
+      nameKind: handles.kind,
       articleTitle,
       currentArticleName,
       isOpen: false,
@@ -89,12 +99,16 @@ export class ChatManager {
 
   async init(): Promise<void> {
     let handleChanged = false;
-    this.unsubHandle = onHandleChange((nextHandle) => {
+    this.unsubHandle = this.handles.onChange((next) => {
       handleChanged = true;
-      if (nextHandle !== this.state.handle) this.setState({ handle: nextHandle });
+      if (next.name !== this.state.handle || next.url !== this.state.handleUrl) {
+        this.setState({ handle: next.name, handleUrl: next.url });
+      }
     });
-    const handle = await getOrCreateHandle();
-    if (!handleChanged) this.setState({ handle });
+    const handle = await this.handles.getOrCreate();
+    if (!handleChanged) {
+      this.setState({ handle: handle.name, handleUrl: handle.url });
+    }
     this.unsubPresence = this.presence.onPresenceChange(CHAT_CHANNEL, (presences) => {
       this.onPresences(presences);
     });
@@ -139,6 +153,7 @@ export class ChatManager {
       text: capped,
       ts: now,
       name: this.state.handle,
+      ...(this.state.handleUrl ? { url: this.state.handleUrl } : {}),
     };
     const myPid = this.presence.getMyIdentity().publicKey;
     // Append locally BEFORE broadcasting: setMyPresence synchronously fires
@@ -182,17 +197,17 @@ export class ChatManager {
   }
 
   async reroll(): Promise<void> {
-    const fresh = await rerollHandle();
-    this.setState({ handle: fresh });
+    const fresh = await this.handles.reroll();
+    this.setState({ handle: fresh.name, handleUrl: fresh.url });
   }
 
   // Adopt the current article as the handle ("be this page"). No-op when not
   // on an article.
   async useCurrentPage(): Promise<void> {
     const name = this.state.currentArticleName;
-    if (!name) return;
-    const next = await setHandle(name);
-    this.setState({ handle: next });
+    if (!name || !this.handles.setToPage) return;
+    const next = await this.handles.setToPage(name);
+    this.setState({ handle: next.name, handleUrl: next.url });
   }
 
   private onPresences(presences: Map<string, PresenceView>): void {
@@ -220,7 +235,14 @@ export class ChatManager {
         return;
       }
       const color = view.playerIdentity?.playerStyle?.colorPalette?.[0] ?? "#8a8279";
-      this.appendMessage({ ...raw, pid, color, isMe: false });
+      // A peer can put anything in url; only a Bandcamp https link survives.
+      this.appendMessage({
+        ...raw,
+        url: normalizeBandcampUrl(raw.url),
+        pid,
+        color,
+        isMe: false,
+      });
       if (!this.state.isOpen) unreadFromBatch = true;
     });
     if (unreadFromBatch && !this.state.unread) {

@@ -80,6 +80,11 @@ import {
   setWikipediaHandle,
 } from '../storage/wikipediaHandle'
 import {
+  getOrCreateBandcampHandle,
+  rerollBandcampHandle,
+  type BandcampHandle,
+} from '../storage/bandcampHandle'
+import {
   FEATURE_OVERRIDES_STORAGE_KEY,
   FEATURE_ACCESS_STORAGE_KEY,
   getAllFeatureStates,
@@ -112,6 +117,17 @@ import {
   type SessionScrapCandidate,
   type SessionScrapsAnswer,
 } from '../features/sessionScraps/sessionScraps'
+
+function replyWithBandcampHandle(
+  request: Promise<BandcampHandle>,
+  reply: (response: { handle?: string; url?: string | null; error?: string }) => void,
+): void {
+  request
+    .then((handle) => reply({ handle: handle.name, url: handle.url }))
+    .catch((error: unknown) =>
+      reply({ error: error instanceof Error ? error.message : String(error) }),
+    )
+}
 
 function replyWithWikipediaHandle(
   request: Promise<string>,
@@ -844,6 +860,16 @@ export default defineBackground(() => {
 
     if (message.type === 'SET_WIKIPEDIA_HANDLE') {
       replyWithWikipediaHandle(setWikipediaHandle(message.title), reply)
+      return true
+    }
+
+    if (message.type === 'GET_OR_CREATE_BANDCAMP_HANDLE') {
+      replyWithBandcampHandle(getOrCreateBandcampHandle(), reply)
+      return true
+    }
+
+    if (message.type === 'REROLL_BANDCAMP_HANDLE') {
+      replyWithBandcampHandle(rerollBandcampHandle(), reply)
       return true
     }
 

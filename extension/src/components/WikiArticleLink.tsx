@@ -11,7 +11,7 @@ import {
 
 const HOVER_OPEN_DELAY_MS = 350;
 const HOVER_CLOSE_DELAY_MS = 150;
-// Keep in sync with .wiki-hovercard width in wikipedia.ts CHAT_PANEL_CSS.
+// Keep in sync with .wiki-hovercard width in features/siteChat.ts CHAT_PANEL_CSS.
 const HOVERCARD_WIDTH = 240;
 const HOVERCARD_MAX_HEIGHT = 220;
 const VIEWPORT_MARGIN = 8;
