@@ -2374,12 +2374,22 @@ function createPageData<T>(name: string, defaultValue: T): PageDataChannel<T> {
   return createPageDataChannel(name, defaultValue, getPageDataDeps());
 }
 
-function createPresenceRoom(name: string): PresenceRoom {
+// HACK (Bandcamp proof of concept): `options.host` lets the caller name the
+// room under a host other than the page's own, so every *.bandcamp.com
+// subdomain can share one lobby. This is a known shortcut, not a designed
+// API: it is undocumented, has no changeset, and sidesteps the host prefix
+// that keeps sites out of each other's rooms. Someone who owns this API
+// should decide the real shape (and whether it belongs here at all) before
+// it ships.
+function createPresenceRoom(
+  name: string,
+  options?: { host?: string },
+): PresenceRoom {
   if (!hasRoomSynced(lifecycle)) {
     throw new Error("playhtml.createPresenceRoom is not available before init()");
   }
 
-  const roomId = normalizeRoomId(getCurrentRoomHost(), name);
+  const roomId = normalizeRoomId(options?.host ?? getCurrentRoomHost(), name);
 
   // Transport path: an isolated presence socket to the named room. Its traffic
   // never touches the page room, and reconnects replay join+state on their own.
