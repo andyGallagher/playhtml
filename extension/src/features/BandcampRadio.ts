@@ -403,7 +403,7 @@ export class BandcampRadio {
     icon.innerHTML = BROADCAST_ICON;
     const label = document.createElement("span");
     label.className = "label";
-    label.textContent = isMine ? "you're on air" : "on air";
+    label.textContent = isMine ? "you're on playset radio" : "on air";
 
     const name = broadcast.artist
       ? `${broadcast.title} — ${broadcast.artist}`
