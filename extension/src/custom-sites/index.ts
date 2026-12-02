@@ -6,7 +6,7 @@ import type { InitOptions } from "../../../packages/playhtml/src/index";
 
 export interface CustomSiteDeps {
   createPageData: <T>(name: string, defaultValue: T) => PageDataChannel<T>;
-  createPresenceRoom: (name: string) => PresenceRoom;
+  createPresenceRoom: (name: string, options?: { host?: string }) => PresenceRoom;
   presence: PresenceAPI;
   cursorClient: any;
   playerColor: string;

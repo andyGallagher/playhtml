@@ -1,9 +1,10 @@
 // ABOUTME: Bandcamp-specific collaborative browsing features (proof of concept).
-// ABOUTME: Shared cursors, a per-host lobby of who is on which page, and the presence pill.
+// ABOUTME: Shared cursors, a Bandcamp-wide lobby of who is on which page, and the presence pill.
 
 import { isBandcampHostname, type CustomSiteDeps } from "./index";
 
 const LOBBY_HEARTBEAT_MS = 60_000;
+const BANDCAMP_LOBBY_HOST = "bandcamp.com";
 
 // Any Bandcamp page can be a jump target: artist homes, albums, tracks, fan
 // pages and discovery all make sense to land on.
@@ -29,12 +30,15 @@ export function bandcampPageLabel(): string {
 export async function initBandcamp(deps: CustomSiteDeps): Promise<() => void> {
   const cleanups: (() => void)[] = [];
 
-  // Lobby for cross-page awareness. Presence rooms are scoped to the exact
-  // host, so this lobby covers one Bandcamp subdomain (one artist, or the
-  // bandcamp.com root), not all of Bandcamp.
+  // Lobby for cross-page awareness, shared by every *.bandcamp.com subdomain.
+  // HACK (proof of concept): presence rooms are normally scoped to the page's
+  // exact host, which would give each artist subdomain its own lobby. Naming
+  // the host here leans on an undocumented shortcut in createPresenceRoom; see
+  // the note there. It also puts everyone on Bandcamp in one room, which will
+  // not hold up at real scale.
   let lobbyPresence = deps.presence; // fallback to page presence if lobby unavailable
   if (typeof deps.createPresenceRoom === "function") {
-    const lobby = deps.createPresenceRoom("lobby");
+    const lobby = deps.createPresenceRoom("lobby", { host: BANDCAMP_LOBBY_HOST });
     const publishLobbyPage = () => {
       lobby.presence.setMyPresence("online", true);
       if (document.visibilityState !== "visible") {
